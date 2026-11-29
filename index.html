@@ -2,16 +2,181 @@
 <style>
 :root{font-family:system-ui,'Noto Sans JP',sans-serif;color:#213047;background:#eef3f7}*{box-sizing:border-box}body{margin:0}.app{max-width:510px;margin:auto;min-height:100dvh;background:#f7f9fc;padding-bottom:94px}.head{background:#173b64;color:white;padding:21px 18px 17px;position:sticky;top:0;z-index:2}.head small{opacity:.75}.head h1{font-size:20px;margin:5px 0 0}.main{padding:16px}.box{background:white;border:1px solid #e2e8ef;border-radius:16px;padding:16px;margin-bottom:13px;box-shadow:0 2px 7px #19334c08}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{text-align:center;padding:13px 5px}.stat strong{font-size:23px;display:block;color:#173b64}.stat small{font-size:11px;color:#718096}.action{width:100%;border:1px solid #dbe3ed;border-radius:13px;background:white;padding:15px;text-align:left;font-weight:750;font-size:15px;margin:7px 0;color:#24364b;cursor:pointer}.action span{display:block;font-weight:400;color:#6b7a8c;font-size:12px;margin-top:4px}.primary{background:#176cbd;color:white;border:0;text-align:center}.secondary{background:#edf5fc;color:#1761a2}.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(510px,100%);display:grid;grid-template-columns:repeat(4,1fr);background:white;border-top:1px solid #dbe3ed;z-index:4}.tabs button{border:0;background:white;padding:10px 2px;color:#64748b;font-size:11px;cursor:pointer}.tabs button.active{color:#176cbd;font-weight:800;background:#edf5fc}.tabs b{display:block;font-size:22px;margin-bottom:2px}.back{border:0;background:none;color:#176cbd;font-weight:700;font-size:15px;padding:0 0 13px;cursor:pointer}.item{width:100%;background:white;border:1px solid #dbe3ed;border-radius:12px;padding:14px;margin:8px 0;text-align:left;color:#24364b;cursor:pointer}.item strong{display:block;font-size:16px}.item small{color:#718096}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.muted{color:#718096;font-size:13px}.field{margin:12px 0}.field label{display:block;font-size:12px;color:#65748a;margin-bottom:5px}input,select,textarea{width:100%;border:1px solid #ccd7e3;border-radius:10px;padding:12px;font:inherit;background:white;color:#213047}textarea{min-height:75px}.pill{display:inline-block;border-radius:20px;background:#e5f4ec;color:#17663b;padding:5px 11px;font-size:12px;font-weight:700}.detailtabs{display:flex;gap:7px;overflow-x:auto;padding:5px 0 12px}.detailtabs button{border:1px solid #dbe3ed;border-radius:11px;background:#edf5fc;padding:10px;color:#1761a2;white-space:nowrap;cursor:pointer}.detailtabs button.active{background:#176cbd;color:white}.notice{background:#eaf4ff;border-radius:12px;padding:12px;margin:0 0 15px;color:#375c81;font-size:12px}.log{padding:11px 0;border-bottom:1px solid #e8edf3}.locked{padding:10px 0;border-bottom:1px solid #e8edf3}.locked b{display:block;color:#65748a;font-size:12px}.hidden{display:none!important}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}button:disabled{opacity:.5;cursor:not-allowed}
 </style></head><body><div class="app"><header class="head"><small>GOLD FIRST / スタッフ用アプリ</small><h1>🚗 車両・ドライバー管理</h1></header><main class="main"><div class="notice" id="state">スタッフ認証を確認中…</div><div id="content"></div></main><nav class="tabs" id="nav"></nav></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script type="module">
-import {fetchAllVehicles,filterVehicles,normalizeFixtureDashboard} from './vehicle-reader.mjs';
-import {VEHICLE_HEADERS} from './vehicle-schema.mjs';
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
+// GOLD FIRST: vehicle ledger 63-column schema contract.
+// Header names were read from production sheet on 2026-11-18.
+// Do not put personal data or service credentials in this file.
+const VEHICLE_HEADERS = [
+  "VehicleID",
+  "区分/ステータス",
+  "管理区分",
+  "管轄",
+  "車番",
+  "現在使用者",
+  "DriverID",
+  "前使用者",
+  "前々使用者",
+  "フリガナ",
+  "電話番号",
+  "紹介元",
+  "所属会社名",
+  "稼働エリア",
+  "契約者メールアドレス",
+  "緊急連絡先氏名",
+  "緊急連絡先メールアドレス",
+  "ドライバーステータス",
+  "ドライバー備考",
+  "所在地",
+  "駆動",
+  "所有者",
+  "スペア",
+  "カギNo.",
+  "タイヤサイズ",
+  "走行距離(km)",
+  "仕入れ値",
+  "GPS番号",
+  "GPS有無",
+  "車体番号",
+  "車種",
+  "稼働拠点",
+  "カラー",
+  "仕入れ日/会場",
+  "保険会社",
+  "免責",
+  "備考",
+  "納車予定日",
+  "返却予定日",
+  "代車予定日",
+  "代車返却予定日",
+  " 12点検予定日",
+  "車検予定日",
+  "名変予定日",
+  "引渡し",
+  "代車開始日",
+  "代車貸出先",
+  "代車貸出エリア",
+  "代車貸出備考",
+  "代車返却日",
+  " 板金予定日",
+  " 整備予定日",
+  "返却/12点検",
+  "返却/12点検_備考",
+  "予定反映状況",
+  "車検満了日",
+  "名義変更日",
+  "車両画像",
+  "車両フォルダ",
+  "フォルダ備考",
+  "更新日時",
+  "📄 最新車両書類",
+  "📁 車両書類フォルダ"
+];
+
+const FIELD_GROUPS = {
+  system: ["VehicleID","DriverID","更新日時","予定反映状況"],
+  loan: ["引渡し","代車開始日","代車貸出先","代車貸出エリア","代車貸出備考","代車返却日"],
+  schedule: ["納車予定日","返却予定日","代車予定日","代車返却予定日"," 12点検予定日","車検予定日","名変予定日"," 板金予定日"," 整備予定日","車検満了日"],
+  files: ["車両画像","車両フォルダ","📄 最新車両書類","📁 車両書類フォルダ"],
+  basic: ["名義変更日"]
+};
+const claimed=new Set(Object.values(FIELD_GROUPS).flat());
+FIELD_GROUPS.basic.push(...VEHICLE_HEADERS.filter(h=>!claimed.has(h)));
+function validateVehicleHeaders(actual) {
+  const missing=VEHICLE_HEADERS.filter(h=>!actual.includes(h));
+  const extra=actual.filter(h=>!VEHICLE_HEADERS.includes(h));
+  const duplicates=actual.filter((h,i)=>actual.indexOf(h)!==i);
+  const groupNames=Object.values(FIELD_GROUPS).flat();
+  const duplicateAssignments=groupNames.filter((h,i)=>groupNames.indexOf(h)!==i);
+  const unassigned=VEHICLE_HEADERS.filter(h=>!groupNames.includes(h));
+  return {ok:actual.length===63&&!missing.length&&!extra.length&&!duplicates.length&&!duplicateAssignments.length&&!unassigned.length,missing,extra,duplicates,duplicateAssignments,unassigned};
+}
+
+
+// Read-only frontend adapter. The API must validate Supabase JWT AND staff access
+// on every request. Never connect directly to gf_vehicles from a public page.
+function normalizeVehicle(row) {
+  if (!row || typeof row !== 'object') throw new TypeError('Invalid vehicle');
+  const data = row.vehicle_data && typeof row.vehicle_data === 'object' && !Array.isArray(row.vehicle_data) ? row.vehicle_data : {};
+  // Sheet headers for three schedule columns have leading spaces, but Supabase JSON keys do not.
+  // Preserve the original 63 Sheet headers in the normalized result.
+  const ledger = Object.fromEntries(VEHICLE_HEADERS.map(h => [h, data[h] ?? data[h.trimStart()] ?? '']));
+  ledger.VehicleID = row.vehicle_id ?? data.VehicleID ?? '';
+  ledger['車番'] = row.vehicle_number ?? data['車番'] ?? '';
+  ledger['更新日時'] = row.updated_at ?? data['更新日時'] ?? '';
+  return ledger;
+}
+function filterVehicles(rows, search) {
+  const q = String(search ?? '').trim().toLocaleLowerCase('ja');
+  if (!q) return rows;
+  return rows.filter(v => [v['車番'], v.VehicleID, v['現在使用者'], v['車種']]
+    .some(x => String(x ?? '').toLocaleLowerCase('ja').includes(q)));
+}
+
+function normalizeFixtureDashboard(payload) {
+  if (payload?.environment !== 'gf3' ||
+      ![payload.vehicles, payload.waiting, payload.drivers, payload.links].every(Array.isArray))
+    throw new TypeError('Invalid GF3 dashboard');
+  const ids = new Set();
+  const links = new Map(payload.links.map(row => [row.vehicle_id, row.links]));
+  const cars = payload.vehicles.map(row => {
+    const normalized = normalizeVehicle(row);
+    if (!/^V9\d{5}$/.test(normalized.VehicleID) || ids.has(normalized.VehicleID))
+      throw new TypeError('Invalid or duplicate GF3 vehicle');
+    ids.add(normalized.VehicleID);
+    return {...row.vehicle_data,...normalized,
+      ...Object.fromEntries(Object.entries(links.get(normalized.VehicleID)||{})
+        .filter(([field])=>['車両フォルダ','📄 最新車両書類','📁 車両書類フォルダ'].includes(field)))};
+  });
+  return {cars,waiting:payload.waiting,drivers:payload.drivers};
+}
+async function fetchVehicles({ apiBase, accessToken, publishableKey, fetchImpl = fetch, signal, limit = 100, cursor = null }) {
+  if (!/^https:\/\//.test(apiBase)) throw new Error('HTTPS API required');
+  if (!accessToken) throw new Error('Login required');
+  const size = Math.min(100, Math.max(1, Number(limit) || 100));
+  const url = new URL(apiBase);
+  url.searchParams.set('limit', String(size));
+  if (cursor) url.searchParams.set('cursor', String(cursor));
+  const response = await fetchImpl(url.toString(), {
+    method: 'GET', headers: { Authorization: 'Bearer ' + accessToken, ...(publishableKey ? { apikey: publishableKey } : {}), Accept: 'application/json' },
+    cache: 'no-store', signal
+  });
+  if (!response.ok) throw new Error('Vehicle API error: ' + response.status);
+  const payload = await response.json();
+  if (!Array.isArray(payload.vehicles)) throw new Error('Invalid vehicle API response');
+  return { vehicles: payload.vehicles.map(normalizeVehicle), nextCursor: payload.nextCursor ?? null };
+}
+
+/**
+ * Retrieve all pages before making any rows available to the UI.
+ * Throws on repeated cursors, duplicate IDs or unbounded pagination.
+ */
+async function fetchAllVehicles(options) {
+  const all = [];
+  const cursors = new Set();
+  const ids = new Set();
+  let cursor = null;
+  for (let page = 0; page < 100; page++) {
+    const result = await fetchVehicles({ ...options, cursor });
+    for (const vehicle of result.vehicles) {
+      if (!vehicle.VehicleID || ids.has(vehicle.VehicleID)) throw new Error('Duplicate or missing VehicleID');
+      ids.add(vehicle.VehicleID);
+      all.push(vehicle);
+    }
+    if (!result.nextCursor) return all;
+    if (result.nextCursor === cursor || cursors.has(result.nextCursor)) throw new Error('Repeated vehicle cursor');
+    cursors.add(result.nextCursor);
+    cursor = result.nextCursor;
+  }
+  throw new Error('Vehicle pagination limit exceeded');
+}
+
 const pagesReview=document.documentElement.dataset.gf3PagesReview==='true';
 const gf3Host=pagesReview||document.documentElement.dataset.gf3Host==='true';
 const gasCall=(method,...args)=>pagesReview?callReviewBridge(method,args):new Promise((resolve,reject)=>{
   window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
 });
 const project='https://tgxrnrqxafytyqfwwsag.supabase.co',key='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
-const client=window.supabase?.createClient(project,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:pagesReview}});
+const client=window.supabase?.createClient(project,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:pagesReview,storageKey:'gf3-review-auth-v1'}});
 async function callReviewBridge(operation,args){
  const {data:{session},error}=await client.auth.getSession();
  if(error||!session?.access_token)throw Error('スタッフログインが必要です');
@@ -389,7 +554,8 @@ async function saveFixtureField(button,field){
 }
 async function init(){try{
 if(pagesReview){
- const {data:{session}}=await client.auth.getSession();
+ if(!client)throw Error('認証ライブラリを読み込めません');
+ const {data:{session}}=await Promise.race([client.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(Error('認証確認がタイムアウトしました')),15000))]);
  if(!session){
    $('state').textContent='検証スタッフ画面｜ログインが必要です';
    $('content').innerHTML='<div class="box"><h2>スタッフログイン</h2>'
@@ -432,5 +598,5 @@ if(gf3Host){
   return;
 }
 if(!client)throw Error('認証ライブラリを読み込めません');const {data:{user},error:ue}=await client.auth.getUser();if(ue||!user)throw Error('スタッフログインが必要です');const {data:access,error:ae}=await client.rpc('gf_staff_access_self');if(ae||!Array.isArray(access)||access[0]?.access_granted!==true)throw Error('スタッフ権限がありません');$('state').textContent='読込み専用テスト版・ログイン確認済み。車両を取得中…';const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw Error('ログインセッションがありません');cars=await fetchAllVehicles({apiBase:project+'/functions/v1/gf-mobile-vehicles-read',accessToken:session.access_token,publishableKey:key,limit:100});try{const res=await fetch(project+'/functions/v1/gf-mobile-namechange-read',{headers:{Authorization:'Bearer '+session.access_token,apikey:key,Accept:'application/json'},cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);const payload=await res.json();if(!Array.isArray(payload.items))throw Error('不正な応答');waiting=payload.items;waitingSyncedAt=payload.syncedAt;}catch(e){waitingError=e.message;}try{const lr=await fetch(project+'/functions/v1/gf-mobile-vehicle-links-read',{headers:{Authorization:'Bearer '+session.access_token,apikey:key,Accept:'application/json'},cache:'no-store'});if(!lr.ok)throw Error('HTTP '+lr.status);const lp=await lr.json();if(!Array.isArray(lp.items))throw Error('不正な応答');const map=new Map(lp.items.map(v=>[v.vehicle_id,v.links]));cars=cars.map(v=>({...v,...Object.fromEntries(Object.entries(map.get(v.VehicleID)||{}).filter(([k,value])=>value&&['車両フォルダ','📄 最新車両書類','📁 車両書類フォルダ'].includes(k)))}));}catch(e){console.warn('Driveリンクの取得に失敗',e);}ready=true;$('state').textContent='✓ 車両'+cars.length+'件取得済み｜編集・貸出・返却の保存は無効';render();}catch(e){$('state').textContent='取得できません：'+e.message+'　スタッフログイン画面に戻ってください';$('content').innerHTML=gf3Host?'<p>検証台帳の取得に失敗しました。</p>':'<a href="../portal/">スタッフログイン画面へ</a>';}}
-render();init();
+try { render(); init(); } catch(e) { document.getElementById('state').textContent='初期化エラー：'+e.message; }
 </script></body></html>
