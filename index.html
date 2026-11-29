@@ -176,7 +176,7 @@ const gasCall=(method,...args)=>pagesReview?callReviewBridge(method,args):new Pr
   window.google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
 });
 const project='https://tgxrnrqxafytyqfwwsag.supabase.co',key='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
-const client=window.supabase?.createClient(project,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:pagesReview,storageKey:'gf3-review-auth-v1'}});
+const client=window.supabase?.createClient(project,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:pagesReview}});
 async function callReviewBridge(operation,args){
  const {data:{session},error}=await client.auth.getSession();
  if(error||!session?.access_token)throw Error('スタッフログインが必要です');
@@ -557,29 +557,8 @@ if(pagesReview){
  if(!client)throw Error('認証ライブラリを読み込めません');
  const {data:{session}}=await Promise.race([client.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(Error('認証確認がタイムアウトしました')),15000))]);
  if(!session){
-   $('state').textContent='検証スタッフ画面｜ログインが必要です';
-   $('content').innerHTML='<div class="box"><h2>スタッフログイン</h2>'
-    +'<form id="gf3-review-login"><div class="field"><label>メールアドレス</label>'
-    +'<input id="gf3-review-email" type="email" required autocomplete="username"></div>'
-    +'<div class="field"><label>パスワード（設定済みの場合）</label>'
-    +'<input id="gf3-review-password" type="password" autocomplete="current-password"></div>'
-    +'<button class="action primary" type="submit">ログイン</button>'
-    +'<button class="action secondary" type="button" id="gf3-review-otp">メールでログインリンクを送る</button>'
-    +'<button class="action secondary" type="button" id="gf3-review-google">Googleでログイン</button></form></div>';
-   const email=()=>$('gf3-review-email').value.trim();
-   $('gf3-review-login').addEventListener('submit',async event=>{
-     event.preventDefault();
-     const {error}=await client.auth.signInWithPassword({email:email(),password:$('gf3-review-password').value});
-     if(error){$('state').textContent='ログインできません：'+error.message;return;}await init();
-   });
-   $('gf3-review-otp').onclick=async()=>{
-     const {error}=await client.auth.signInWithOtp({email:email(),options:{emailRedirectTo:location.href}});
-     $('state').textContent=error?'送信できません：'+error.message:'メールのログインリンクを確認してください';
-   };
-   $('gf3-review-google').onclick=async()=>{
-     const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href}});
-     if(error)$('state').textContent='ログインできません：'+error.message;
-   };
+   $('state').textContent='GFトップ画面でスタッフ認証を行ってください';
+   $('content').innerHTML='<div class="box"><h2>スタッフ認証が必要です</h2><a class="action primary" href="../gf-ledger/portal/">GFのスタッフログインへ</a><p>認証後、この検証画面を開き直してください。</p></div>';
    return;
  }
 }
