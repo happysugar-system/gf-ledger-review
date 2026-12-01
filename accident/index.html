@@ -10,7 +10,7 @@
 <section data-case hidden><div class="row"><h2 id="taskTitle"></h2><select id="filter"><option value="all">すべて</option><option value="pending">未対応</option><option value="done">完了</option></select></div><div id="tasks"></div></section>
 <section data-case hidden><h2>未対応のお知らせ（画面内）</h2><ul id="alerts"></ul></section>
 <section data-case hidden><h2>対応履歴・申し送り</h2><textarea id="note" placeholder="申し送りを入力"></textarea><p><button id="addNote">申し送りを追加</button></p><ul id="history"></ul></section>
-<section data-case hidden><small>受付元：検証専用スプレッドシート（読み取りのみ）。担当者は架空。チェック・履歴はSupabase検証DBに保存。担当変更・工程移行・申し送り・外部通知は未接続。</small><p><button id="reset">デモを初期化</button></p></section></main>
+<section data-case hidden><small>受付元：検証専用スプレッドシート（読み取りのみ）。担当者は架空。チェック・履歴はSupabase検証DBに保存。担当変更・工程移行・申し送りも共有保存。外部通知は未接続。</small><p><button id="reset">デモを初期化</button></p></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 'use strict';
@@ -43,6 +43,12 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{alert(
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function log(message){state.history.unshift({time:new Date().toLocaleString('ja-JP'),actor:$('actor').value,message})}
 function org(actor){return actor.startsWith('GF')?'GF':'代理店'}
+async function actionShared(action,id,value){
+if(busy||!authorized)return;busy=true;render();
+try{const {error}=await client.rpc('gf_accident_action_test',{p_action:action,p_task:id,p_value:value,p_version:version});if(error)throw error;await readShared();if(action==='advance')view=Math.min(state.stage,4);if(action==='note')$('note').value='';$('connection').textContent='保存成功｜Supabase再取得済み';}
+catch(e){authorized=false;$('connection').textContent='保存結果未確認：'+e.message;try{await readShared()}catch{}}
+finally{busy=false;render()}
+}
 function ready(s){return definitions.every((d,i)=>d[0]>s||state.tasks[i].done)}
 function render(){
 const done=state.tasks.filter(t=>t.done).length;
@@ -50,21 +56,21 @@ $('status').textContent=state.stage===5?'精算完了':stages[state.stage]+' 対
 $('progressText').textContent=done+'/'+definitions.length+' 完了（'+Math.round(done/definitions.length*100)+'%）';
 $('bar').style.width=done/definitions.length*100+'%';
 $('stages').replaceChildren(...stages.map((s,i)=>{const b=el('button',(i<state.stage?'✓ ':i===state.stage?'▶ ':'')+s,i===view?'active':'');b.onclick=()=>{view=i;render()};return b}));
-$('advance').disabled=true;$('advance').textContent=state.stage===4?'案件を完了する':state.stage===5?'全工程完了':'次の工程へ進む';
+$('advance').disabled=busy||!authorized||state.stage>=5||!ready(state.stage);$('addNote').disabled=busy||!authorized;$('note').disabled=busy||!authorized;$('advance').textContent=state.stage===4?'案件を完了する':state.stage===5?'全工程完了':'次の工程へ進む';
 $('taskTitle').textContent=stages[view]+' チェックリスト';
 $('tasks').replaceChildren();let shown=0;
 definitions.forEach((d,i)=>{const t=state.tasks[i],f=$('filter').value;if(d[0]!==view||(f==='pending'&&t.done)||(f==='done'&&!t.done))return;shown++;
 const div=el('div',undefined,'task'),label=el('label'),check=el('input');check.type='checkbox';check.checked=t.done;check.disabled=busy||!authorized||d[2]!=='GF'||d[0]>state.stage;
 check.onchange=()=>void saveShared(t.id,check.checked);
-label.append(check,el('span',d[1]));div.append(label);const meta=el('div',undefined,'meta');meta.append(el('span',d[2]==='GF'?'GOLD FIRST':'代理店','tag'));const select=el('select');select.setAttribute('aria-label','担当者：'+d[1]);[d[2]+'担当A',d[2]+'担当B'].forEach(a=>{const o=el('option',a);o.value=a;select.append(o)});select.value=t.owner;select.disabled=true;select.onchange=()=>{log(d[1]+'：担当 '+t.owner+' → '+select.value);t.owner=select.value;save();render()};meta.append(select,el('small',t.done?'完了：'+t.completedBy+'／'+t.completedAt:'未対応',t.done?'':'warn'));div.append(meta);$('tasks').append(div)});
+label.append(check,el('span',d[1]));div.append(label);const meta=el('div',undefined,'meta');meta.append(el('span',d[2]==='GF'?'GOLD FIRST':'代理店','tag'));const select=el('select');select.setAttribute('aria-label','担当者：'+d[1]);[d[2]+'担当A',d[2]+'担当B'].forEach(a=>{const o=el('option',a);o.value=a;select.append(o)});select.value=t.owner;select.disabled=busy||!authorized||d[2]!=='GF';select.onchange=()=>void actionShared('owner',t.id,select.value);meta.append(select,el('small',t.done?'完了：'+t.completedBy+'／'+t.completedAt:'未対応',t.done?'':'warn'));div.append(meta);$('tasks').append(div)});
 if(!shown)$('tasks').append(el('p','該当する項目はありません。'));
 const pending=definitions.map((d,i)=>({d,t:state.tasks[i]})).filter(({d,t})=>!t.done&&d[0]===state.stage);
 $('alerts').replaceChildren(...(pending.length?pending.map(({d,t})=>el('li',t.owner+'：'+d[1])):[el('li',state.stage===5?'全工程完了':'現在の工程に未対応項目はありません。')]));
 $('history').replaceChildren(...(state.history.length?state.history.map(h=>el('li',h.time+'｜'+h.actor+'｜'+h.message)):[el('li','操作すると履歴が表示されます。')]));
 }
 $('actor').onchange=render;$('filter').onchange=render;
-$('advance').onclick=()=>{if(state.stage>=5||!ready(state.stage))return;state.stage++;log(state.stage===5?'案件完了':'工程を'+stages[state.stage]+'へ進めました');view=Math.min(state.stage,4);save();render()};
-$('addNote').onclick=()=>{const n=$('note').value.trim();if(!n)return;log('申し送り：'+n);$('note').value='';save();render()};
+$('advance').onclick=()=>void actionShared('advance',null,null);
+$('note').maxLength=2000;$('addNote').onclick=()=>{const n=$('note').value.trim();if(n)void actionShared('note',null,n)};
 $('reset').onclick=()=>{if(confirm('このデモの保存内容を初期化しますか？')){state=initial();view=state.stage;save();render()}};
 function chooseCase(id){activeReceipt=receipts.find(r=>r.id===id)||null;key=activeReceipt?baseKey+':'+activeReceipt.id:baseKey;view=Math.min(state.stage,4);$('caseTitle').textContent=activeReceipt?'事故案件 '+activeReceipt.id:'事故案件 A-001';$('caseCar').textContent=activeReceipt?activeReceipt.fields.car+'（架空）｜事故日 '+activeReceipt.fields.date:'品川 480 あ 12-34（架空）｜事故日 2026/11/19';$('receiptDetails').replaceChildren();if(activeReceipt){const labels={name:'氏名',car:'車番',date:'事故発生日時',place:'事故発生場所',summary:'事故状況',status:'受付元ステータス'};for(const [k,v] of Object.entries(labels))$('receiptDetails').append(el('p',v+'：'+(activeReceipt.fields[k]||'未入力')));$('receiptDetails').append(el('p','受付日時：'+activeReceipt.receivedAt),el('p','取得元：検証用LINE受付管理（GAS）'));}render()}
 const gasURL="https://script.google.com/macros/s/AKfycbx90uDpmZUquizH10Uq93g9rt5GGT5UDAEjKtcbIEYg05uWdOzATyLAe-D5POfsrmGO_A/exec";
