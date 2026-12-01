@@ -15,6 +15,8 @@ jobs:
       - run: |
           mkdir -p _site
           cp index.html vehicle-reader.mjs vehicle-schema.mjs _site/
+          mkdir -p _site/accident
+          cp accident/index.html _site/accident/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
